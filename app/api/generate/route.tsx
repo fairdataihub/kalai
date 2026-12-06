@@ -124,7 +124,7 @@ const DEFAULT_THEME: AppTheme = {
 };
 
 const APPS: Record<string, AppTheme> = {
-  fairdataihub: { ...DEFAULT_THEME, label: "" },
+  fairdataihub: { ...DEFAULT_THEME, label: "fairdataihub.org" },
   fairshare: {
     label: "FAIRshare",
     background: "fairshareBackground.svg",
@@ -141,7 +141,7 @@ const APPS: Record<string, AppTheme> = {
     accent: "#00c9a5",
   },
   "ai-readi": {
-    label: "",
+    label: "aireadi.org",
     background: "aireadiBackground.svg",
     accent: "#45bddb",
   },
@@ -151,7 +151,7 @@ const APPS: Record<string, AppTheme> = {
     accent: "#45bddb",
   },
   fairhub: {
-    label: "",
+    label: "fairhub.io",
     background: "fairhubBackground.svg",
     accent: "#c21ad9",
   },
@@ -161,22 +161,22 @@ const APPS: Record<string, AppTheme> = {
     accent: "#c21ad9",
   },
   "fair-biors": {
-    label: "",
+    label: "fair-biors.org",
     background: "fairbiorsBackground.svg",
     accent: "#3888db",
   },
   codefair: {
-    label: "codefair",
+    label: "codefair.io",
     background: "codefairBackground.svg",
     accent: "#4f46e5",
   },
   eyeact: {
-    label: "Eye ACT",
+    label: "eyeactstudy.org",
     background: "eyeactBackground.svg",
     accent: "#3d8fd1",
   },
   "envision-portal": {
-    label: "Envision Portal",
+    label: "envisionportal.org",
     background: "envisionBackground.svg",
     accent: "#14b8a6",
   },
@@ -184,6 +184,16 @@ const APPS: Record<string, AppTheme> = {
     label: "Posters.science",
     background: "postersBackground.svg",
     accent: "#ff2497",
+  },
+  "scholar-data": {
+    label: "scholardata.io",
+    background: "scholardataBackground.svg",
+    accent: "#00bc7d",
+  },
+  "scholar-data-docs": {
+    label: "Documentation",
+    background: "scholardataBackground.svg",
+    accent: "#00bc7d",
   },
 };
 
@@ -214,6 +224,12 @@ const ORGS: Record<
     github: true,
     twitter: false,
     social: "@EyeACT",
+  },
+  "scholar-data": {
+    name: "Scholar Data",
+    github: true,
+    twitter: false,
+    social: "@data-S-index",
   },
   "fairdataihub-cdl": {
     name: "FAIR Data Innovations Hub & California Digital Library",

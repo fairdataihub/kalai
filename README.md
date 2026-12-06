@@ -92,11 +92,13 @@ When caching is on, a request for an image that was already rendered returns a `
 - **fair-biors**: [FAIR-BioRS](https://fair-biors.org/)
 - **fairhub**: [Fairhub](https://fairhub.io/)
 - **fairhub-docs**: [Fairhub Documentation](https://docs.fairhub.io/)
-- **eyeact**: [Eye ACT](https://eyeact.org/)
+- **eyeact**: [Eye ACT](https://eyeactstudy.org/)
 - **envision-portal**: Envision Portal
-- **codefair**: [codefair](https://codefair.org/)
+- **codefair**: [codefair](https://codefair.io/)
 - **dmp-chef**: DMP Chef
 - **posters-science**: Posters.science
+- **scholar-data**: [Scholar Data](https://scholardata.io/)
+- **scholar-data-docs**: [Scholar Data Documentation](https://docs.scholardata.io/)
 - **custom**: Any custom application name
 
 ### Supported Organizations
@@ -105,6 +107,7 @@ When caching is on, a request for an image that was already rendered returns a `
 - **ai-readi**: AI-READI
 - **eyeact**: Eye ACT
 - **fair-biors**: FAIR Biomedical Research Software
+- **scholar-data**: Scholar Data
 - **fairdataihub-cdl**: FAIR Data Innovations Hub & California Digital Library
 
 ## Caching, Metrics and Admin

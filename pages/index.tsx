@@ -58,6 +58,8 @@ const APPS = [
   { value: "codefair", label: "codefair" },
   { value: "dmp-chef", label: "DMP Chef" },
   { value: "posters-science", label: "Posters.science" },
+  { value: "scholar-data", label: "Scholar Data" },
+  { value: "scholar-data-docs", label: "Scholar Data Documentation" },
   { value: "custom", label: "Custom…" },
 ];
 
@@ -66,6 +68,7 @@ const ORGS = [
   { value: "ai-readi", label: "AI-READI" },
   { value: "eyeact", label: "Eye ACT" },
   { value: "fair-biors", label: "FAIR-BioRS" },
+  { value: "scholar-data", label: "Scholar Data" },
   { value: "fairdataihub-cdl", label: "fairdataihub and CDL" },
 ];
 
