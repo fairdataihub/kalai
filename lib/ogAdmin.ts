@@ -1,16 +1,25 @@
-import { cdnUrl, db, nowSeconds, storageHeaders, storageUrl } from "./ogCache";
+import {
+  RENDER_VERSION,
+  cdnUrl,
+  db,
+  nowSeconds,
+  storageHeaders,
+  storageUrl,
+} from "./ogCache";
 
 export type Entry = {
   key: string;
   params: Record<string, string>;
   createdAt: number;
   expiresAt: number;
+  /** Commit the image was rendered with; null for rows from before it was recorded. */
+  version: string | null;
   url: string;
 };
 
 export async function listEntries() {
   const result = await (await db()).execute(
-    "SELECT key, path, params, created_at, expires_at FROM og_images ORDER BY created_at DESC"
+    "SELECT key, path, params, created_at, expires_at, version FROM og_images ORDER BY created_at DESC"
   );
 
   const entries: Entry[] = result.rows.map((row) => {
@@ -24,6 +33,7 @@ export async function listEntries() {
       params,
       createdAt: Number(row.created_at),
       expiresAt: Number(row.expires_at),
+      version: row.version === null ? null : String(row.version),
       url: `${cdnUrl(String(row.path))}?v=${row.created_at}`,
     };
   });
@@ -33,9 +43,21 @@ export async function listEntries() {
 
 /** Deletes the DB rows (all of them when no keys are given) and their files. */
 export async function deleteEntries(keys?: string[]) {
-  const client = await db();
+  if (keys && !keys.length) return 0;
   const where = keys ? `WHERE key IN (${keys.map(() => "?").join(", ")})` : "";
-  const args = keys ?? [];
+  return deleteWhere(where, keys ?? []);
+}
+
+/**
+ * Deletes images rendered by any commit other than the deployed one. Their
+ * cache keys include the old version, so they can never be served again.
+ */
+export async function deleteOldVersions() {
+  return deleteWhere("WHERE version IS NULL OR version != ?", [RENDER_VERSION]);
+}
+
+async function deleteWhere(where: string, args: string[]) {
+  const client = await db();
 
   const rows = await client.execute({
     sql: `SELECT path FROM og_images ${where}`,
@@ -54,4 +76,6 @@ export async function deleteEntries(keys?: string[]) {
       }
     })
   );
+
+  return rows.rows.length;
 }

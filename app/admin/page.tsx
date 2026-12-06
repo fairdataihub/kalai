@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { adminEnabled, isAdmin } from "../../lib/adminAuth";
-import { bunnyConfigured } from "../../lib/ogCache";
+import { RENDER_VERSION, bunnyConfigured } from "../../lib/ogCache";
 import { listEntries } from "../../lib/ogAdmin";
 import { countsByKey, summarize, type Summary } from "../../lib/ogMetrics";
-import { deleteEntry, login, logout, purgeAll } from "./actions";
+import {
+  deleteEntry,
+  login,
+  logout,
+  purgeAll,
+  purgeOldVersions,
+} from "./actions";
 import { ConfirmButton } from "./ConfirmButton";
 
 export const dynamic = "force-dynamic";
@@ -67,8 +73,45 @@ function SummaryCard({ s }: { s: Summary }) {
   );
 }
 
+const REPO_URL = "https://github.com/fairdataihub/kalai";
+
+function Version({ version }: { version: string | null }) {
+  if (!version) return <span className="text-slate-400">—</span>;
+  const current = version === RENDER_VERSION;
+  const isSha = /^[0-9a-f]{7,40}$/i.test(version);
+  const label = isSha ? version.slice(0, 7) : version;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {isSha ? (
+        <a
+          href={`${REPO_URL}/commit/${version}`}
+          target="_blank"
+          rel="noreferrer"
+          title={version}
+          className="font-mono text-xs text-indigo-600 hover:underline"
+        >
+          {label}
+        </a>
+      ) : (
+        <span className="font-mono text-xs">{label}</span>
+      )}
+      {current ? (
+        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+          current
+        </span>
+      ) : (
+        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+          old
+        </span>
+      )}
+    </span>
+  );
+}
+
 const buttonClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100";
+const warnClass =
+  "rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 transition hover:bg-amber-100";
 const dangerClass =
   "rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-500";
 
@@ -156,6 +199,7 @@ export default async function AdminPage({
   }
 
   const { entries, now } = data;
+  const oldCount = entries.filter((e) => e.version !== RENDER_VERSION).length;
 
   // Metrics are optional: the cache list still renders if they fail.
   const [metrics, counts] = await Promise.all([
@@ -174,6 +218,16 @@ export default async function AdminPage({
             {entries.length} cached {entries.length === 1 ? "image" : "images"}
           </p>
           <div className="flex gap-2">
+            {oldCount > 0 && (
+              <form action={purgeOldVersions}>
+                <ConfirmButton
+                  className={warnClass}
+                  message={`Delete ${oldCount} ${oldCount === 1 ? "image" : "images"} rendered by an older version of the app?`}
+                >
+                  Purge old versions ({oldCount})
+                </ConfirmButton>
+              </form>
+            )}
             <form action={purgeAll}>
               <ConfirmButton
                 className={dangerClass}
@@ -237,6 +291,7 @@ export default async function AdminPage({
               <tr>
                 <th className="px-4 py-3">Image</th>
                 <th className="px-4 py-3">Params</th>
+                <th className="px-4 py-3">Version</th>
                 <th className="px-4 py-3">Created</th>
                 <th className="px-4 py-3">Expires</th>
                 <th className="px-4 py-3">Requests</th>
@@ -248,7 +303,7 @@ export default async function AdminPage({
             <tbody className="divide-y divide-slate-100">
               {entries.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                     No cached images.
                   </td>
                 </tr>
@@ -276,6 +331,9 @@ export default async function AdminPage({
                     <p className="mt-1 text-xs text-slate-400">
                       app: {e.params.app || "—"} · org: {e.params.org || "—"}
                     </p>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <Version version={e.version} />
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-slate-500">
                     {relative(e.createdAt, now)}
