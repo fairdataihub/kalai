@@ -1,89 +1,151 @@
 import Head from "next/head";
+import Link from "next/link";
 import React from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
+const APPS = [
+  { value: "fairdataihub", label: "fairdataihub" },
+  { value: "soda-for-sparc", label: "SODA for SPARC" },
+  { value: "fairshare", label: "FAIRshare" },
+  { value: "ai-readi", label: "AI-READI" },
+  { value: "ai-readi-docs", label: "AI-READI Documentation" },
+  { value: "fair-biors", label: "FAIR-BioRS" },
+  { value: "fairhub", label: "Fairhub" },
+  { value: "fairhub-docs", label: "Fairhub Documentation" },
+  { value: "eyeact", label: "Eye ACT" },
+  { value: "codefair", label: "codefair" },
+  { value: "dmp-chef", label: "DMP Chef" },
+  { value: "posters-science", label: "Posters.science" },
+  { value: "custom", label: "Custom…" },
+];
+
+const ORGS = [
+  { value: "fairdataihub", label: "fairdataihub" },
+  { value: "ai-readi", label: "AI-READI" },
+  { value: "eyeact", label: "Eye ACT" },
+  { value: "fair-biors", label: "FAIR-BioRS" },
+  { value: "fairdataihub-cdl", label: "fairdataihub and CDL" },
+];
+
+type Form = {
+  title: string;
+  description: string;
+  app: string;
+  customApp: string;
+  org: string;
+};
+
+const DEFAULT_FORM: Form = {
+  title: "Hello!",
+  description: "Kalai is a thumbnail-generation service for fairdataihub",
+  app: "fairdataihub",
+  customApp: "",
+  org: "fairdataihub",
+};
+
+const YEAR = new Date().getFullYear();
+
+const apiPath = (form: Form) =>
+  "/api/generate?" +
+  new URLSearchParams({
+    title: form.title,
+    description: form.description,
+    app: form.app === "custom" ? form.customApp : form.app,
+    org: form.org,
+  });
+
+async function fetchImage(values: Form) {
+  const path = apiPath(values);
+  const start = Date.now();
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const blob = await response.blob();
+  return { path, blob, ms: Date.now() - start, cached: response.redirected };
+}
+
+const inputClass =
+  "w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500";
+
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="text-sm font-medium text-slate-700">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 export default function Index() {
-  const [imageSource, setImageSource] = React.useState(
-    `http://kalai.fairdataihub.org/api/generate?title=Hello!&description=Kalai%20is%20a%20thumbnail-generation%20service%20for%20fairdataihub&app=fairdataihub&org=fairdataihub`
-  );
-  const [showSpinner, setShowSpinner] = React.useState(false);
-  const [imageURL, setImageURL] = React.useState(
-    `http://kalai.fairdataihub.org/api/generate?title=Hello!&description=Kalai%20is%20a%20thumbnail-generation%20service%20for%20fairdataihub&app=fairdataihub&org=fairdataihub`
-  );
+  const [form, setForm] = React.useState<Form>(DEFAULT_FORM);
+  const [imageSource, setImageSource] = React.useState("");
+  const [imageURL, setImageURL] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
+  const [result, setResult] = React.useState<{
+    ms: number;
+    cached: boolean;
+  } | null>(null);
 
-  const [timer, setTimer] = React.useState("");
+  const update =
+    (key: keyof Form) =>
+    (
+      e: React.ChangeEvent<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >
+    ) =>
+      setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(imageURL);
+  const generate = React.useCallback((values: Form) => {
+    fetchImage(values)
+      .then(({ path, blob, ms, cached }) => {
+        setResult({ ms, cached });
+        setImageURL(window.location.origin + path);
+        setImageSource((previous) => {
+          if (previous) URL.revokeObjectURL(previous);
+          return URL.createObjectURL(blob);
+        });
+      })
+      .catch(() => toast.error("Failed to generate image"))
+      .finally(() => setLoading(false));
+  }, []);
 
+  React.useEffect(() => {
+    generate(DEFAULT_FORM);
+  }, [generate]);
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+    generate(form);
+  };
+
+  const copyToClipboard = async () => {
+    await navigator.clipboard.writeText(imageURL);
     toast.success("Copied to clipboard!");
   };
 
-  const downloadImage = async () => {
-    try {
-      const response = await fetch(imageURL);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `kalai-thumbnail-${Date.now()}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      toast.success("Image downloaded successfully!");
-    } catch (error) {
-      toast.error("Failed to download image");
-    }
-  };
-
-  const handleSubmit = async (event) => {
-    setShowSpinner(true);
-    event.preventDefault();
-
-    // Get data from the form.
-    const data = {
-      title: event.target.title.value,
-      description: event.target.description.value,
-      app:
-        event.target.app.value === "custom"
-          ? event.target.customApp.value
-          : event.target.app.value,
-      org: event.target.org.value,
-    };
-
-    setTimer("");
-    const start = Date.now();
-
-    // Send the form data to our API.
-    const response = await fetch(
-      `/api/generate/?` +
-      new URLSearchParams({
-        title: data.title,
-        description: data.description,
-        app: data.app,
-        org: data.org,
-      })
-    );
-
-    const apiResponseEnd = Date.now();
-
-    setTimer(`Elapsed time: ${apiResponseEnd - start}ms`);
-
-    setImageURL(response.url);
-
-    // display the image
-    const image = await response.blob();
-    const imageSrc = URL.createObjectURL(image);
-    setImageSource(imageSrc);
-
-    setShowSpinner(false);
+  const downloadImage = () => {
+    const link = document.createElement("a");
+    link.href = imageSource;
+    link.download = `kalai-thumbnail-${Date.now()}.png`;
+    link.click();
+    toast.success("Image downloaded!");
   };
 
   return (
-    <div className="flex h-screen flex-col justify-between">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Head>
+        <title>Kalai · OG image generator</title>
         <meta name="og:title" content="Kalai" />
         <meta
           name="og:description"
@@ -96,200 +158,162 @@ export default function Index() {
         <link rel="icon" href="/favicon.ico" />
       </Head>
 
-      <main className="flex flex-col-reverse justify-evenly pt-16 md:flex-row">
-        <div className="form-container px-12">
-          <h1 className="my-3 text-3xl font-bold">Preview</h1>
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3 flex w-[400px] flex-col">
-              <label htmlFor="title" className="mb-1">
-                Title
-              </label>
-
-              <input type="text" id="title" name="title" required />
-            </div>
-
-            <div className="mb-3 flex w-[400px] flex-col">
-              <label htmlFor="description" className="mb-1">
-                Description
-              </label>
-
-              <textarea rows={3} id="description" name="description" />
-            </div>
-
-            <div className="mb-3 flex w-[400px] flex-col">
-              <label htmlFor="app" className="mb-1">
-                Application
-              </label>
-
-              <select
-                name="app"
-                id="app"
-                required
-                defaultValue={`fairdataihub`}
-                onChange={(e) => {
-                  if (e.target.value === "custom") {
-                    document.getElementById("customApp").style.display =
-                      "block";
-                  } else {
-                    document.getElementById("customApp").style.display = "none";
-                  }
-                }}
-              >
-                <option value="fairdataihub">fairdataihub</option>
-
-                <option value="soda-for-sparc">SODA for SPARC</option>
-
-                <option value="fairshare">FAIRshare</option>
-
-                <option value="ai-readi">AI-READI</option>
-
-                <option value="ai-readi-docs">AI-READI Documentation</option>
-
-                <option value="fair-biors">FAIR-BioRS</option>
-
-                <option value="fairhub">Fairhub</option>
-
-                <option value="fairhub-docs">Fairhub Documentation</option>
-
-                <option value="eyeact">Eye ACT</option>
-
-                <option value="codefair">codefair</option>
-
-                <option value="dmp-chef">DMP Chef</option>
-
-                <option value="posters-science">Posters.science</option>
-
-                <option value="custom">Custom</option>
-              </select>
-            </div>
-
-            <div
-              id="customApp"
-              style={{
-                display: "none",
-              }}
-            >
-              <div className="mb-3 flex w-[400px] flex-col">
-                <label htmlFor="customApp" className="mb-1">
-                  Custom Application
-                </label>
-
-                <input type="text" id="customApp" name="customApp" />
-              </div>
-            </div>
-
-            <div className="mb-3 flex w-[400px] flex-col">
-              <label htmlFor="org" className="mb-1">
-                Organization
-              </label>
-
-              <select
-                name="org"
-                id="org"
-                required
-                defaultValue={`fairdataihub`}
-              >
-                <option value="fairdataihub">fairdataihub</option>
-
-                <option value="ai-readi">AI-READI</option>
-
-                <option value="eyeact">Eye ACT</option>
-
-                <option value="fair-biors">FAIR-BioRS</option>
-
-                <option value="fairdataihub-cdl">fairdataihub and CDL</option>
-              </select>
-            </div>
-
-            <div className="flex flex-row items-center space-x-2 mt-10">
-              <button
-                type="submit"
-                className=" rounded border-b-4 border-blue-700 bg-blue-500 py-2 px-4 font-bold text-white transition-all hover:border-blue-500 hover:bg-blue-400 flex items-center justify-center space-x-3 "
-              >
-                {showSpinner && <span className={`loader mx-2`}></span>}
-                Submit
-              </button>
-
-              {timer && <p className="text-sm text-gray-500">{timer}</p>}
-            </div>
-          </form>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-xl font-bold tracking-tight">Kalai</h1>
+            <p className="text-sm text-slate-500">
+              Open Graph images for fairdataihub projects
+            </p>
+          </div>
+          <Link
+            href="/admin"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+          >
+            Admin
+          </Link>
         </div>
+      </header>
 
-        <div className="imageContainer flex flex-col px-12 py-12 md:py-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={imageSource}
-            alt="preview"
-            className="border border-solid"
-          />
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 content-start gap-8 px-6 py-8 lg:grid-cols-[360px_1fr]">
+        <form
+          onSubmit={handleSubmit}
+          className="flex h-fit flex-col gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
+          <Field label="Title" htmlFor="title">
+            <input
+              type="text"
+              id="title"
+              required
+              value={form.title}
+              onChange={update("title")}
+              className={inputClass}
+            />
+          </Field>
 
-          <div className="relative my-2 w-full break-all flex space-x-3 justify-between rounded-md bg-slate-100 p-2 ">
-            <p className="text-sm font-medium ">{imageURL}</p>
+          <Field label="Description" htmlFor="description">
+            <textarea
+              id="description"
+              rows={3}
+              value={form.description}
+              onChange={update("description")}
+              className={inputClass}
+            />
+          </Field>
 
-            {imageURL && (
-              <div className="flex space-x-2">
-                <button
-                  className="rounded border-b-4 border-blue-700 bg-blue-500 py-2 px-4 font-bold text-white transition-all hover:border-blue-500 hover:bg-blue-400 flex items-center justify-center space-x-3"
-                  onClick={copyToClipboard}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-6 w-6 rounded-md hover:cursor-pointer hover:bg-slate-300 active:translate-y-1 "
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"
-                    />
-                  </svg>
+          <Field label="Application" htmlFor="app">
+            <select
+              id="app"
+              value={form.app}
+              onChange={update("app")}
+              className={inputClass}
+            >
+              {APPS.map((a) => (
+                <option key={a.value} value={a.value}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-                  <p className="w-content whitespace-pre">Copy URL</p>
-                </button>
+          {form.app === "custom" && (
+            <Field label="Custom application" htmlFor="customApp">
+              <input
+                type="text"
+                id="customApp"
+                value={form.customApp}
+                onChange={update("customApp")}
+                className={inputClass}
+              />
+            </Field>
+          )}
 
-                <button
-                  className="rounded border-b-4 border-green-700 bg-green-500 py-2 px-4 font-bold text-white transition-all hover:border-green-500 hover:bg-green-400 flex items-center justify-center space-x-3"
-                  onClick={downloadImage}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-6 w-6 rounded-md hover:cursor-pointer hover:bg-slate-300 active:translate-y-1 "
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                    />
-                  </svg>
+          <Field label="Organization" htmlFor="org">
+            <select
+              id="org"
+              value={form.org}
+              onChange={update("org")}
+              className={inputClass}
+            >
+              {ORGS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-                  <p className="w-content whitespace-pre">Download</p>
-                </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70"
+          >
+            {loading && <span className="loader scale-75" />}
+            {loading ? "Generating…" : "Generate"}
+          </button>
+        </form>
+
+        <section className="flex min-w-0 flex-col gap-4">
+          <div className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            {imageSource && (
+              // oxlint-disable-next-line nextjs/no-img-element
+              <img
+                src={imageSource}
+                alt="Generated preview"
+                className={`h-full w-full object-cover transition-opacity ${
+                  loading ? "opacity-40" : ""
+                }`}
+              />
+            )}
+            {loading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
               </div>
             )}
           </div>
-        </div>
+
+          {result && (
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              {result.cached && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                  Served from CDN
+                </span>
+              )}
+              <span>{result.ms} ms</span>
+            </div>
+          )}
+
+          {imageURL && (
+            <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
+              <code className="min-w-0 flex-1 truncate rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">
+                {imageURL}
+              </code>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={copyToClipboard}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                  Copy URL
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadImage}
+                  className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-700"
+                >
+                  Download
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
       </main>
 
-      <ToastContainer />
-
-      <footer className="flex justify-center py-4 text-base font-normal">
-        <div className="mt-3 flex h-full flex-col items-center justify-center space-y-4 space-x-0 divide-x-2 divide-none divide-gray-200 py-5 md:flex-row md:space-y-0 md:space-x-4 md:divide-solid">
-          <div className="text-center text-gray-500">
-            <p>© 2022 FAIR Data Innovations Hub.</p>
-
-            <p>All rights reserved.</p>
-          </div>
-
-        </div>
+      <footer className="py-6 text-center text-sm text-slate-400">
+        © {YEAR} FAIR Data Innovations Hub
       </footer>
+
+      <ToastContainer position="bottom-right" />
     </div>
   );
 }

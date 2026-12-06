@@ -1,0 +1,9 @@
+packages:
+  - "."
+
+allowBuilds:
+  sharp: true
+
+minimumReleaseAge: 7200
+blockExoticSubdeps: true
+minimumReleaseAgeStrict: true # tracked in https://github.com/pnpm/pnpm/issues/11238

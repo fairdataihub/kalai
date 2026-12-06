@@ -1,22 +1,76 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "@vercel/og";
 import { NextRequest } from "next/server";
+import {
+  CACHE_TTL_SECONDS,
+  cacheEnabled,
+  cacheKey,
+  findCached,
+  storeImage,
+} from "../../../lib/ogCache";
 
-export const config = {
-  runtime: "edge",
-};
+export async function GET(req: NextRequest) {
+  const { searchParams } = req.nextUrl;
 
-export default async function handler(req: NextRequest) {
-  const mediumInter = await fetch(
-    new URL("../../assets/Inter-Medium.otf", import.meta.url)
-  ).then((res) => res.arrayBuffer());
+  const params = {
+    title: searchParams.get("title") || "",
+    description: searchParams.get("description") || "",
+    app: searchParams.get("app") || "",
+    org: searchParams.get("org") || "fairdataihub",
+  };
 
-  const semiBoldInter = await fetch(
-    new URL("../../assets/Inter-SemiBold.otf", import.meta.url)
-  ).then((res) => res.arrayBuffer());
+  let key: string | null = null;
 
-  const boldInter = await fetch(
-    new URL("../../assets/Inter-Bold.otf", import.meta.url)
-  ).then((res) => res.arrayBuffer());
+  const { hostname } = req.nextUrl;
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1";
+
+  if (cacheEnabled && !isLocal) {
+    try {
+      key = await cacheKey(params);
+      const cached = await findCached(key);
+
+      if (cached) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: cached.url,
+            "Cache-Control": `public, max-age=${Math.max(cached.ttl, 0)}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("OG cache lookup failed", error);
+    }
+  }
+
+  const image = await renderImage(req);
+  const png = await image.arrayBuffer();
+
+  if (key) {
+    try {
+      await storeImage(key, params, png);
+    } catch (error) {
+      console.error("OG cache store failed", error);
+    }
+  }
+
+  return new Response(png, {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": isLocal
+        ? "no-store"
+        : `public, max-age=${CACHE_TTL_SECONDS}`,
+    },
+  });
+}
+
+async function renderImage(req: NextRequest) {
+  const [mediumInter, semiBoldInter, boldInter] = await Promise.all(
+    ["Inter-Medium.otf", "Inter-SemiBold.otf", "Inter-Bold.otf"].map((file) =>
+      readFile(join(process.cwd(), "assets", file))
+    )
+  );
 
   const { searchParams } = req.nextUrl;
 
@@ -30,7 +84,7 @@ export default async function handler(req: NextRequest) {
     "https://kalai.fairdataihub.org/fairdataihubBackground.svg";
   let imgBlur = "11px";
 
-  const devBackgroundImage = `http://localhost:3000/background.svg?timestamp=${Date.now()}`;
+  const _devBackgroundImage = `http://localhost:3000/background.svg?timestamp=${Date.now()}`;
 
   switch (app) {
     case "fairshare":
@@ -49,7 +103,7 @@ export default async function handler(req: NextRequest) {
       break;
     case "dmp-chef":
       appText = "DMP Chef";
-      // backgroundImage = devBackgroundImage;
+      // backgroundImage = _devBackgroundImage;
       backgroundImage = "https://kalai.fairdataihub.org/dmpchefBackground.svg";
       break;
     case "ai-readi":
@@ -91,13 +145,13 @@ export default async function handler(req: NextRequest) {
     case "posters-science":
       appText = "Posters.science";
       imgBlur = "0x";
-      // backgroundImage = devBackgroundImage;
+      // backgroundImage = _devBackgroundImage;
       backgroundImage =
         "https://kalai.fairdataihub.org/postersBackground.svg";
       break;
     default:
       // Use what the user entered
-      appText = app;
+      appText = app ?? "";
       break;
   }
 
@@ -163,7 +217,9 @@ export default async function handler(req: NextRequest) {
         }}
         className="frame"
       >
+        {/* oxlint-disable-next-line nextjs/no-img-element */}
         <img
+          alt=""
           style={{
             position: "absolute",
             width: "100%",
