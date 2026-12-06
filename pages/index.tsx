@@ -3,6 +3,46 @@ import Link from "next/link";
 import React from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { DESCRIPTION_MAX } from "../lib/textLayout";
+
+const LOREM =
+  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+
+/** Lorem ipsum as close to length characters as whole words allow. */
+function lorem(length: number) {
+  let text = LOREM;
+  while (text.length < length) text += ` ${LOREM}`;
+  const cut = text.slice(0, length);
+  const end = text[length] === " " || text[length] === undefined;
+  return (end ? cut : cut.slice(0, cut.lastIndexOf(" "))).replace(
+    /[\s,]+$/,
+    "",
+  );
+}
+
+// Titles of increasing length; long ones are typical of Posters.science.
+const TITLE_PRESETS = [
+  { label: "Short", text: "Hello!" },
+  {
+    label: "Medium",
+    text: "Making research software FAIR, one repository at a time",
+  },
+  {
+    label: "Poster",
+    text: "Longitudinal retinal imaging biomarkers predict progression of diabetic retinopathy in a multi-ethnic cohort of adults with type 2 diabetes",
+  },
+];
+
+// Descriptions of increasing length, up to the ceiling and past it, to check
+// how the font shrinks and where the text gets cut. Try each with a short
+// and a long title: a short title leaves more room.
+const DESCRIPTION_PRESETS = [
+  ...[100, 175, 250, DESCRIPTION_MAX].map((length) => ({
+    label: `≤ ${length}`,
+    text: lorem(length),
+  })),
+  { label: "Over limit", text: lorem(DESCRIPTION_MAX + 120) },
+];
 
 const APPS = [
   { value: "fairdataihub", label: "fairdataihub" },
@@ -102,7 +142,7 @@ export default function Index() {
     (
       e: React.ChangeEvent<
         HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-      >
+      >,
     ) =>
       setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -190,6 +230,21 @@ export default function Index() {
               onChange={update("title")}
               className={inputClass}
             />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-auto text-xs text-slate-500">
+                {form.title.length} characters
+              </span>
+              {TITLE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, title: p.text }))}
+                  className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </Field>
 
           <Field label="Description" htmlFor="description">
@@ -200,6 +255,26 @@ export default function Index() {
               onChange={update("description")}
               className={inputClass}
             />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-auto text-xs text-slate-500 w-full">
+                {form.description.length} characters
+                {form.description.length > DESCRIPTION_MAX &&
+                  ` · cut at ${DESCRIPTION_MAX}`}
+              </span>
+
+              {DESCRIPTION_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({ ...f, description: p.text }))
+                  }
+                  className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </Field>
 
           <Field label="Application" htmlFor="app">

@@ -9,6 +9,7 @@ import {
   findCached,
   storeImage,
 } from "../../../lib/ogCache";
+import { layoutText } from "../../../lib/textLayout";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -177,42 +178,23 @@ const ORGS: Record<
   },
 };
 
-// Roughly what fits in the lines allowed; lineClamp is the backstop, but it
-// cuts mid-word, so shorten at a word boundary first.
-const TITLE_MAX = 70;
-const DESCRIPTION_MAX = 280;
-
-/** Shortens text to at most max characters, at a word boundary. */
-function truncate(text: string, max: number) {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?-]+$/, "")}…`;
-}
-
-const titleSize = (title: string) =>
-  title.length <= 28 ? 68 : title.length <= 56 ? 56 : 48;
-
-// Longer descriptions get a smaller font and more lines, so more fits before
-// it has to be cut.
-const descriptionStyle = (description: string) =>
-  description.length <= 120
-    ? { fontSize: 28, lineClamp: 3 }
-    : description.length <= 190
-      ? { fontSize: 24, lineClamp: 4 }
-      : { fontSize: 22, lineClamp: 5 };
-
 const readAsset = (...parts: string[]) =>
   readFile(join(process.cwd(), ...parts));
 
 async function renderImage(req: NextRequest) {
   const { searchParams } = req.nextUrl;
 
-  const title = truncate(searchParams.get("title") || "", TITLE_MAX);
-  const description = truncate(
-    searchParams.get("description") || "",
-    DESCRIPTION_MAX
+  const {
+    title,
+    titleSize,
+    titleLines,
+    description,
+    descriptionSize,
+    descriptionLines,
+    blurBehindText,
+  } = layoutText(
+    searchParams.get("title") || "",
+    searchParams.get("description") || ""
   );
   const app = searchParams.get("app");
   const queryOrg = searchParams.get("org") || "fairdataihub";
@@ -272,6 +254,62 @@ async function renderImage(req: NextRequest) {
           src={backgroundSrc}
         />
 
+        {/* Where long text meets the artwork: a blurred copy of the
+            background that fades out to the right. The mask has to sit on a
+            wrapper; on the img itself it hides the whole layer. */}
+        {blurBehindText && (
+          <div
+            style={{
+              display: "flex",
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: 1200,
+              height: 630,
+              maskImage:
+                "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 70%)",
+            }}
+          >
+            {/* oxlint-disable-next-line nextjs/no-img-element */}
+            <img
+              alt=""
+              width={1200}
+              height={630}
+              style={{
+                width: 1200,
+                height: 630,
+                objectFit: "cover",
+                filter: "blur(14px)",
+              }}
+              src={backgroundSrc}
+            />
+          </div>
+        )}
+
+        {/* White gradients behind the text column and the footer. */}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: 1200,
+            height: 630,
+            backgroundImage:
+              "linear-gradient(to right, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.55) 45%, rgba(255,255,255,0) 68%)",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: 1200,
+            height: 630,
+            backgroundImage:
+              "linear-gradient(to top, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 30%)",
+          }}
+        />
+
         <div
           style={{
             display: "flex",
@@ -293,12 +331,12 @@ async function renderImage(req: NextRequest) {
           <div
             style={{
               fontFamily: '"Fraunces"',
-              fontSize: titleSize(title),
+              fontSize: titleSize,
               fontWeight: 700,
               lineHeight: 1.08,
               letterSpacing: "-0.015em",
               display: "block",
-              lineClamp: 3,
+              lineClamp: titleLines,
             }}
           >
             {title}
@@ -308,7 +346,8 @@ async function renderImage(req: NextRequest) {
             <div
               style={{
                 marginTop: 22,
-                ...descriptionStyle(description),
+                fontSize: descriptionSize,
+                lineClamp: descriptionLines,
                 fontWeight: 500,
                 lineHeight: 1.4,
                 color: muted,
