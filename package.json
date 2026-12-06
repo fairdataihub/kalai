@@ -8,7 +8,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "purge-orphans": "tsx --env-file=.env scripts/purge-orphans.ts"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
@@ -26,6 +27,7 @@
     "oxlint": "1.96.0",
     "postcss": "8.5.34",
     "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
   "engines": {
