@@ -12,6 +12,10 @@ function commitSha() {
 /** @type {import('next').NextConfig} */
 module.exports = {
   reactStrictMode: true,
+  // The image route reads its fonts and backgrounds from disk.
+  outputFileTracingIncludes: {
+    "/api/generate": ["./assets/**/*", "./public/*Background.svg"],
+  },
   env: {
     RENDER_VERSION: commitSha(),
   },

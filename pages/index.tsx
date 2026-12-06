@@ -14,6 +14,7 @@ const APPS = [
   { value: "fairhub", label: "Fairhub" },
   { value: "fairhub-docs", label: "Fairhub Documentation" },
   { value: "eyeact", label: "Eye ACT" },
+  { value: "envision-portal", label: "Envision Portal" },
   { value: "codefair", label: "codefair" },
   { value: "dmp-chef", label: "DMP Chef" },
   { value: "posters-science", label: "Posters.science" },

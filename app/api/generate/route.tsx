@@ -65,142 +65,172 @@ export async function GET(req: NextRequest) {
   });
 }
 
-async function renderImage(req: NextRequest) {
-  const [mediumInter, semiBoldInter, boldInter] = await Promise.all(
-    ["Inter-Medium.otf", "Inter-SemiBold.otf", "Inter-Bold.otf"].map((file) =>
-      readFile(join(process.cwd(), "assets", file))
-    )
-  );
+type AppTheme = {
+  label: string;
+  background: string;
+  accent: string;
+};
 
-  const { searchParams } = req.nextUrl;
+const DEFAULT_THEME: AppTheme = {
+  label: "FAIR Data Innovations Hub",
+  background: "fairdataihubBackground.svg",
+  accent: "#cd329f",
+};
 
-  const title = searchParams.get("title") || "";
-  const description = searchParams.get("description") || "";
-  const app = searchParams.get("app");
-  const queryOrg = searchParams.get("org") || "fairdataihub";
+const APPS: Record<string, AppTheme> = {
+  fairdataihub: { ...DEFAULT_THEME, label: "" },
+  fairshare: {
+    label: "FAIRshare",
+    background: "fairshareBackground.svg",
+    accent: "#f97316",
+  },
+  "soda-for-sparc": {
+    label: "SODA for SPARC",
+    background: "sodaBackground.svg",
+    accent: "#13716d",
+  },
+  "dmp-chef": {
+    label: "DMP Chef",
+    background: "dmpchefBackground.svg",
+    accent: "#00c9a5",
+  },
+  "ai-readi": {
+    label: "",
+    background: "aireadiBackground.svg",
+    accent: "#45bddb",
+  },
+  "ai-readi-docs": {
+    label: "Documentation",
+    background: "aireadiBackground.svg",
+    accent: "#45bddb",
+  },
+  fairhub: {
+    label: "",
+    background: "fairhubBackground.svg",
+    accent: "#c21ad9",
+  },
+  "fairhub-docs": {
+    label: "Documentation",
+    background: "fairhubBackground.svg",
+    accent: "#c21ad9",
+  },
+  "fair-biors": {
+    label: "",
+    background: "fairbiorsBackground.svg",
+    accent: "#3888db",
+  },
+  codefair: {
+    label: "codefair",
+    background: "codefairBackground.svg",
+    accent: "#4f46e5",
+  },
+  eyeact: {
+    label: "Eye ACT",
+    background: "eyeactBackground.svg",
+    accent: "#3d8fd1",
+  },
+  "envision-portal": {
+    label: "Envision Portal",
+    background: "envisionBackground.svg",
+    accent: "#14b8a6",
+  },
+  "posters-science": {
+    label: "Posters.science",
+    background: "postersBackground.svg",
+    accent: "#ff2497",
+  },
+};
 
-  let appText = "FAIR Data Innovations Hub";
-  let backgroundImage =
-    "https://kalai.fairdataihub.org/fairdataihubBackground.svg";
-  let imgBlur = "11px";
-
-  const _devBackgroundImage = `http://localhost:3000/background.svg?timestamp=${Date.now()}`;
-
-  switch (app) {
-    case "fairshare":
-      appText = "FAIRshare";
-      backgroundImage =
-        "https://kalai.fairdataihub.org/fairshareBackground.svg";
-      break;
-    case "soda-for-sparc":
-      appText = "SODA for SPARC";
-      backgroundImage = "https://kalai.fairdataihub.org/sodaBackground.svg";
-      break;
-    case "fairdataihub":
-      appText = "";
-      backgroundImage =
-        "https://kalai.fairdataihub.org/fairdataihubBackground.svg";
-      break;
-    case "dmp-chef":
-      appText = "DMP Chef";
-      // backgroundImage = _devBackgroundImage;
-      backgroundImage = "https://kalai.fairdataihub.org/dmpchefBackground.svg";
-      break;
-    case "ai-readi":
-      appText = "";
-      imgBlur = "5px";
-      backgroundImage = "https://kalai.fairdataihub.org/aireadiBackground.svg";
-      break;
-    case "ai-readi-docs":
-      appText = "Documentation";
-      imgBlur = "5px";
-      backgroundImage = "https://kalai.fairdataihub.org/aireadiBackground.svg";
-      break;
-    case "fairhub":
-      appText = "";
-      imgBlur = "5px";
-      backgroundImage = "https://kalai.fairdataihub.org/fairhubBackground.svg";
-      break;
-    case "fairhub-docs":
-      appText = "Documentation";
-      imgBlur = "5px";
-      backgroundImage = "https://kalai.fairdataihub.org/fairhubBackground.svg";
-      break;
-    case "fair-biors":
-      appText = "";
-      imgBlur = "5px";
-      backgroundImage =
-        "https://kalai.fairdataihub.org/fairbiorsBackground.svg";
-      break;
-    case "codefair":
-      appText = "codefair";
-      imgBlur = "7px";
-      backgroundImage = "https://kalai.fairdataihub.org/codefairBackground.svg";
-      break;
-    case "eyeact":
-      appText = "Eye ACT";
-      imgBlur = "5px";
-      backgroundImage = "https://kalai.fairdataihub.org/eyeactBackground.svg";
-      break;
-    case "posters-science":
-      appText = "Posters.science";
-      imgBlur = "0x";
-      // backgroundImage = _devBackgroundImage;
-      backgroundImage =
-        "https://kalai.fairdataihub.org/postersBackground.svg";
-      break;
-    default:
-      // Use what the user entered
-      appText = app ?? "";
-      break;
-  }
-
-  let org = {
+const ORGS: Record<
+  string,
+  { name: string; github: boolean; twitter: boolean; social: string }
+> = {
+  fairdataihub: {
     name: "FAIR Data Innovations Hub",
     github: true,
     twitter: true,
     social: "@fairdataihub",
+  },
+  "ai-readi": {
+    name: "Artificial Intelligence Ready and Equitable Atlas for Diabetes Insights",
+    github: true,
+    twitter: false,
+    social: "@ai-readi",
+  },
+  "fair-biors": {
+    name: "FAIR Biomedical Research Software",
+    github: true,
+    twitter: false,
+    social: "@fair-biors",
+  },
+  eyeact: {
+    name: "Eye ACT",
+    github: true,
+    twitter: false,
+    social: "@EyeACT",
+  },
+  "fairdataihub-cdl": {
+    name: "FAIR Data Innovations Hub & California Digital Library",
+    github: false,
+    twitter: false,
+    social: "",
+  },
+};
+
+// Roughly what fits in three lines each; lineClamp is the backstop, but it
+// cuts mid-word, so shorten at a word boundary first.
+const TITLE_MAX = 70;
+const DESCRIPTION_MAX = 130;
+
+/** Shortens text to at most max characters, at a word boundary. */
+function truncate(text: string, max: number) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?-]+$/, "")}…`;
+}
+
+const titleSize = (title: string) =>
+  title.length <= 28 ? 68 : title.length <= 56 ? 56 : 48;
+
+const readAsset = (...parts: string[]) =>
+  readFile(join(process.cwd(), ...parts));
+
+async function renderImage(req: NextRequest) {
+  const { searchParams } = req.nextUrl;
+
+  const title = truncate(searchParams.get("title") || "", TITLE_MAX);
+  const description = truncate(
+    searchParams.get("description") || "",
+    DESCRIPTION_MAX
+  );
+  const app = searchParams.get("app");
+  const queryOrg = searchParams.get("org") || "fairdataihub";
+
+  // Custom app names use the hub's artwork with the name as entered.
+  const theme: AppTheme = (app && APPS[app]) || {
+    ...DEFAULT_THEME,
+    label: app ?? DEFAULT_THEME.label,
   };
 
-  switch (queryOrg) {
-    case "ai-readi":
-      org = {
-        name: "Artificial Intelligence Ready and Equitable Atlas for Diabetes Insights",
-        github: true,
-        twitter: false,
-        social: "@ai-readi",
-      };
-
-      if (app === "fairhub") {
-        org.name = "FAIRhub Data Repository";
-      }
-
-      break;
-    case "fair-biors":
-      org = {
-        name: "FAIR Biomedical Research Software",
-        github: true,
-        twitter: false,
-        social: "@fair-biors",
-      };
-      break;
-    case "eyeact":
-      org = {
-        name: "Eye ACT",
-        github: true,
-        twitter: false,
-        social: "@EyeACT",
-      };
-      break;
-    case "fairdataihub-cdl":
-      org = {
-        name: "FAIR Data Innovations Hub & California Digital Library",
-        github: false,
-        twitter: false,
-        social: "",
-      };
-      break;
+  const org = { ...(ORGS[queryOrg] ?? ORGS.fairdataihub) };
+  if (queryOrg === "ai-readi" && app === "fairhub") {
+    org.name = "FAIRhub Data Repository";
   }
+
+  const [medium, semiBold, serifSemiBold, serifBold, background] =
+    await Promise.all([
+      readAsset("assets", "PlusJakartaSans-500.woff"),
+      readAsset("assets", "PlusJakartaSans-600.woff"),
+      readAsset("assets", "Fraunces-600.woff"),
+      readAsset("assets", "Fraunces-700.woff"),
+      readAsset("public", theme.background),
+    ]);
+  const backgroundSrc = `data:image/svg+xml;base64,${background.toString("base64")}`;
+
+  const ink = "#16131f";
+  const muted = "#4a4558";
 
   return new ImageResponse(
     (
@@ -209,176 +239,183 @@ async function renderImage(req: NextRequest) {
           display: "flex",
           height: "100%",
           width: "100%",
-          alignItems: "flex-start",
           flexDirection: "column",
           justifyContent: "space-between",
           background: "white",
-          fontFamily: '"Inter"',
+          fontFamily: '"Plus Jakarta Sans"',
+          color: ink,
+          padding: "64px 64px 56px",
         }}
-        className="frame"
       >
         {/* oxlint-disable-next-line nextjs/no-img-element */}
         <img
           alt=""
+          width={1200}
+          height={630}
           style={{
             position: "absolute",
-            width: "100%",
-            height: "100%",
             top: 0,
             left: 0,
-            objectFit: "contain",
-            filter: `blur(${imgBlur}) saturate(100%)`,
+            width: 1200,
+            height: 630,
+            objectFit: "cover",
           }}
-          src={backgroundImage}
+          src={backgroundSrc}
         />
 
         <div
           style={{
-            width: "100%",
-            paddingTop: "56",
-            paddingRight: "56",
-            paddingLeft: "56",
             display: "flex",
             flexDirection: "column",
             alignItems: "flex-start",
+            maxWidth: 660,
           }}
-          className="top-container"
         >
-          <span
+          <div
             style={{
-              padding: 5,
-              fontSize: 48,
-              fontWeight: 700,
-              textAlign: "left",
+              width: 72,
+              height: 8,
+              borderRadius: 4,
+              background: theme.accent,
+              marginBottom: 28,
             }}
-            className="title-text"
+          />
+
+          <div
+            style={{
+              fontFamily: '"Fraunces"',
+              fontSize: titleSize(title),
+              fontWeight: 700,
+              lineHeight: 1.08,
+              letterSpacing: "-0.015em",
+              display: "block",
+              lineClamp: 3,
+            }}
           >
             {title}
-          </span>
+          </div>
 
-          <span
-            style={{
-              padding: 5,
-              fontSize: 30,
-              fontWeight: 500,
-              textAlign: "left",
-            }}
-            className="description-text"
-          >
-            {description}
-          </span>
+          {description && (
+            <div
+              style={{
+                marginTop: 22,
+                fontSize: 28,
+                fontWeight: 500,
+                lineHeight: 1.4,
+                color: muted,
+                display: "block",
+                lineClamp: 3,
+              }}
+            >
+              {description}
+            </div>
+          )}
         </div>
 
         <div
           style={{
             display: "flex",
             width: "100%",
-            paddingBottom: "56",
-            paddingLeft: "56",
-            paddingRight: "56",
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "flex-end",
           }}
-          className="bottom-container"
         >
-          <span
-            style={{
-              fontSize: 28,
-              fontWeight: 600,
-            }}
-            className="app-text"
-          >
-            {appText}
-          </span>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            {theme.label && (
+              <div
+                style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: 7,
+                  background: theme.accent,
+                  marginRight: 14,
+                }}
+              />
+            )}
+            <span style={{ fontSize: 30, fontWeight: 600 }}>{theme.label}</span>
+          </div>
 
           <div
             style={{
               display: "flex",
               flexDirection: "column",
               alignItems: "flex-end",
+              maxWidth: 680,
             }}
-            className="social-org-container"
           >
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                marginBottom: 15,
-              }}
-              className="social-org-container"
-            >
-              {org.twitter && (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="30"
-                  height="30"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  fill="none"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  style={{
-                    marginLeft: 5,
-                    marginRight: 5,
-                  }}
-                >
-                  <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path>
-                </svg>
-              )}
-
-              {org.github && (
-                <svg
-                  viewBox="0 0 24 24"
-                  width="30"
-                  height="30"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  fill="none"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  style={{
-                    marginLeft: 5,
-                    marginRight: 5,
-                  }}
-                >
-                  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                </svg>
-              )}
-
-              <span
+            {(org.twitter || org.github || org.social) && (
+              <div
                 style={{
-                  width: 3,
-                  marginLeft: 10,
-                  marginRight: 10,
-                  height: "100%",
-                  backgroundColor: "slategray",
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  marginBottom: 10,
+                  color: muted,
                 }}
-              ></span>
+              >
+                {org.twitter && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="28"
+                    height="28"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    style={{ marginLeft: 6, marginRight: 6 }}
+                  >
+                    <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path>
+                  </svg>
+                )}
 
-              {org.social && (
-                <span
-                  style={{
-                    fontSize: 33,
-                    textAlign: "right",
-                    fontWeight: 500,
-                  }}
-                  className="social-text"
-                >
-                  {org.social}
-                </span>
-              )}
-            </div>
+                {org.github && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="28"
+                    height="28"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    style={{ marginLeft: 6, marginRight: 6 }}
+                  >
+                    <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+                  </svg>
+                )}
+
+                {org.social && (
+                  <>
+                    <span
+                      style={{
+                        width: 2,
+                        height: 26,
+                        marginLeft: 10,
+                        marginRight: 14,
+                        backgroundColor: "#b8b4c4",
+                      }}
+                    />
+                    <span style={{ fontSize: 28, fontWeight: 500 }}>
+                      {org.social}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
 
             <span
               style={{
-                fontSize: 38,
+                fontFamily: '"Fraunces"',
+                fontSize: 32,
+                fontWeight: 600,
                 textAlign: "right",
-                fontWeight: 700,
-                maxWidth: 700,
+                lineHeight: 1.2,
+                letterSpacing: "-0.01em",
+                display: "block",
+                lineClamp: 2,
               }}
-              className="org-text"
             >
               {org.name}
             </span>
@@ -390,24 +427,10 @@ async function renderImage(req: NextRequest) {
       width: 1200,
       height: 630,
       fonts: [
-        {
-          name: "Inter",
-          data: mediumInter,
-          style: "normal",
-          weight: 500,
-        },
-        {
-          name: "Inter",
-          data: semiBoldInter,
-          style: "normal",
-          weight: 600,
-        },
-        {
-          name: "Inter",
-          data: boldInter,
-          style: "normal",
-          weight: 700,
-        },
+        { name: "Plus Jakarta Sans", data: medium, style: "normal", weight: 500 },
+        { name: "Plus Jakarta Sans", data: semiBold, style: "normal", weight: 600 },
+        { name: "Fraunces", data: serifSemiBold, style: "normal", weight: 600 },
+        { name: "Fraunces", data: serifBold, style: "normal", weight: 700 },
       ],
     }
   );

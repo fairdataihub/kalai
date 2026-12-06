@@ -43,3 +43,6 @@ yarn-error.log*
 
 # Secrets
 .env
+
+# Local development files
+.dev.local
