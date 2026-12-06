@@ -6,6 +6,9 @@
  *
  * Files changed in the last few minutes are skipped, since the app uploads the
  * file before inserting its row. Change the window with --grace-minutes=<n>.
+ *
+ * Also prunes og_events (request metrics) older than 90 days. Change the
+ * retention with --metrics-days=<n>.
  */
 import {
   STORAGE_FOLDER,
@@ -15,6 +18,7 @@ import {
   storageHeaders,
   storageUrl,
 } from "../lib/ogCache";
+import { pruneEvents } from "../lib/ogMetrics";
 
 type StorageObject = {
   ObjectName: string;
@@ -26,6 +30,8 @@ type StorageObject = {
 const args = process.argv.slice(2);
 const graceArg = args.find((a) => a.startsWith("--grace-minutes="));
 const graceMinutes = graceArg ? Number(graceArg.split("=")[1]) : 10;
+const metricsArg = args.find((a) => a.startsWith("--metrics-days="));
+const metricsDays = metricsArg ? Number(metricsArg.split("=")[1]) : 90;
 const CONCURRENCY = 10;
 
 if (!bunnyConfigured) {
@@ -34,6 +40,10 @@ if (!bunnyConfigured) {
 }
 if (!Number.isFinite(graceMinutes) || graceMinutes < 0) {
   console.error("--grace-minutes must be a non-negative number.");
+  process.exit(1);
+}
+if (!Number.isFinite(metricsDays) || metricsDays <= 0) {
+  console.error("--metrics-days must be a positive number.");
   process.exit(1);
 }
 
@@ -105,6 +115,9 @@ async function main() {
   if (fileless.length) {
     console.log(`Expired rows with no file: ${fileless.length}`);
   }
+
+  const pruned = await pruneEvents(metricsDays);
+  console.log(`Pruned ${pruned} metric event(s) older than ${metricsDays} days.`);
 
   if (!toDelete.length && !fileless.length) return;
 

@@ -73,6 +73,30 @@ async function migrate(client: Client) {
   if (!columns.rows.some((c) => c.name === "version")) {
     await client.execute("ALTER TABLE og_images ADD COLUMN version TEXT");
   }
+
+  // One row per /api/generate request; see lib/ogMetrics.ts.
+  await client.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS og_events (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts        INTEGER NOT NULL,
+        outcome   TEXT    NOT NULL,
+        key       TEXT,
+        app       TEXT,
+        org       TEXT,
+        lookup_ms INTEGER,
+        render_ms INTEGER,
+        store_ms  INTEGER,
+        total_ms  INTEGER NOT NULL,
+        bytes     INTEGER,
+        error     TEXT,
+        version   TEXT
+      )`,
+      "CREATE INDEX IF NOT EXISTS og_events_ts ON og_events (ts)",
+      "CREATE INDEX IF NOT EXISTS og_events_key ON og_events (key)",
+    ],
+    "write"
+  );
 }
 
 export async function cacheKey(params: Record<string, string>) {

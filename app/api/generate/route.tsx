@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "@vercel/og";
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import {
   CACHE_TTL_SECONDS,
   cacheEnabled,
@@ -9,9 +9,15 @@ import {
   findCached,
   storeImage,
 } from "../../../lib/ogCache";
+import {
+  type GenerateEvent,
+  type Outcome,
+  recordEvent,
+} from "../../../lib/ogMetrics";
 import { layoutText } from "../../../lib/textLayout";
 
 export async function GET(req: NextRequest) {
+  const started = performance.now();
   const { searchParams } = req.nextUrl;
 
   const params = {
@@ -25,13 +31,35 @@ export async function GET(req: NextRequest) {
 
   const { hostname } = req.nextUrl;
   const isLocal = hostname === "localhost" || hostname === "127.0.0.1";
+  const tracked = cacheEnabled && !isLocal;
 
-  if (cacheEnabled && !isLocal) {
+  const event: Omit<GenerateEvent, "outcome" | "totalMs"> = {
+    key: null,
+    app: params.app,
+    org: params.org,
+    error: null,
+  };
+  // Written after the response is sent; a failure here never affects it.
+  const track = (outcome: Outcome) => {
+    if (!tracked) return;
+    const totalMs = performance.now() - started;
+    after(() =>
+      recordEvent({ ...event, outcome, totalMs }).catch((error) =>
+        console.error("OG metrics write failed", error)
+      )
+    );
+  };
+
+  if (tracked) {
+    const lookupStart = performance.now();
     try {
       key = await cacheKey(params);
+      event.key = key;
       const cached = await findCached(key);
+      event.lookupMs = performance.now() - lookupStart;
 
       if (cached) {
+        track("hit");
         return new Response(null, {
           status: 302,
           headers: {
@@ -41,20 +69,37 @@ export async function GET(req: NextRequest) {
         });
       }
     } catch (error) {
+      event.lookupMs = performance.now() - lookupStart;
+      event.error = "lookup";
       console.error("OG cache lookup failed", error);
     }
   }
 
-  const image = await renderImage(req);
-  const png = await image.arrayBuffer();
+  let png: ArrayBuffer;
+  const renderStart = performance.now();
+  try {
+    const image = await renderImage(req);
+    png = await image.arrayBuffer();
+  } catch (error) {
+    event.renderMs = performance.now() - renderStart;
+    track("error");
+    throw error;
+  }
+  event.renderMs = performance.now() - renderStart;
+  event.bytes = png.byteLength;
 
   if (key) {
+    const storeStart = performance.now();
     try {
       await storeImage(key, params, png);
     } catch (error) {
+      event.error = "store";
       console.error("OG cache store failed", error);
     }
+    event.storeMs = performance.now() - storeStart;
   }
+
+  track("miss");
 
   return new Response(png, {
     headers: {

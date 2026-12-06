@@ -3,6 +3,7 @@ import Link from "next/link";
 import { adminEnabled, isAdmin } from "../../lib/adminAuth";
 import { bunnyConfigured } from "../../lib/ogCache";
 import { listEntries } from "../../lib/ogAdmin";
+import { countsByKey, summarize, type Summary } from "../../lib/ogMetrics";
 import { deleteEntry, login, logout, purgeAll } from "./actions";
 import { ConfirmButton } from "./ConfirmButton";
 
@@ -23,6 +24,47 @@ function relative(seconds: number, now: number) {
         ? [Math.round(abs / 3600), "h"]
         : [Math.round(abs / 86400), "d"];
   return diff >= 0 ? `in ${value}${unit}` : `${value}${unit} ago`;
+}
+
+const WINDOWS = [
+  { label: "Last 24 hours", seconds: 86400 },
+  { label: "Last 7 days", seconds: 86400 * 7 },
+  { label: "Last 30 days", seconds: 86400 * 30 },
+];
+
+const ms = (v: number | null) => (v === null ? "—" : `${Math.round(v)} ms`);
+const pct = (part: number, whole: number) =>
+  whole ? `${((part / whole) * 100).toFixed(1)}%` : "—";
+const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+function SummaryCard({ s }: { s: Summary }) {
+  const rows: [string, string][] = [
+    ["Requests", s.requests.toLocaleString()],
+    ["Hit rate", pct(s.hits, s.requests)],
+    ["Hits / misses", `${s.hits.toLocaleString()} / ${s.misses.toLocaleString()}`],
+    ["Avg render", ms(s.avgRenderMs)],
+    ["Max render", ms(s.maxRenderMs)],
+    ["Avg hit response", ms(s.avgHitMs)],
+    ["Avg miss response", ms(s.avgMissMs)],
+    ["Rendered", mb(s.bytesRendered)],
+    [
+      "Errors",
+      `${s.errors} render · ${s.lookupErrors} lookup · ${s.storeErrors} store`,
+    ],
+  ];
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="mb-3 text-sm font-semibold text-slate-700">{s.label}</h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="text-right font-medium tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 const buttonClass =
@@ -115,6 +157,15 @@ export default async function AdminPage({
 
   const { entries, now } = data;
 
+  // Metrics are optional: the cache list still renders if they fail.
+  const [metrics, counts] = await Promise.all([
+    summarize(WINDOWS).catch((error) => {
+      console.error("Failed to load metrics", error);
+      return null;
+    }),
+    countsByKey().catch(() => new Map<string, { requests: number; hits: number; lastAt: number }>()),
+  ]);
+
   return (
     <Shell>
       <div className="flex flex-col gap-6">
@@ -139,6 +190,47 @@ export default async function AdminPage({
           </div>
         </div>
 
+        {metrics ? (
+          <section className="flex flex-col gap-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              {metrics.summaries.map((s) => (
+                <SummaryCard key={s.label} s={s} />
+              ))}
+            </div>
+            {metrics.topApps.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-3 text-sm font-semibold text-slate-700">
+                  Top apps · {WINDOWS[WINDOWS.length - 1].label.toLowerCase()}
+                </h2>
+                <table className="w-full text-sm">
+                  <thead className="text-xs text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-1 text-left">App</th>
+                      <th className="py-1 text-right">Requests</th>
+                      <th className="py-1 text-right">Hit rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {metrics.topApps.map((a) => (
+                      <tr key={a.app}>
+                        <td className="py-1">{a.app}</td>
+                        <td className="py-1 text-right">
+                          {a.requests.toLocaleString()}
+                        </td>
+                        <td className="py-1 text-right">
+                          {pct(a.hits, a.requests)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ) : (
+          <p className="text-sm text-slate-500">Metrics are unavailable.</p>
+        )}
+
         <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500 uppercase">
@@ -147,6 +239,7 @@ export default async function AdminPage({
                 <th className="px-4 py-3">Params</th>
                 <th className="px-4 py-3">Created</th>
                 <th className="px-4 py-3">Expires</th>
+                <th className="px-4 py-3">Requests</th>
                 <th className="px-4 py-3">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -155,7 +248,7 @@ export default async function AdminPage({
             <tbody className="divide-y divide-slate-100">
               {entries.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
                     No cached images.
                   </td>
                 </tr>
@@ -189,6 +282,20 @@ export default async function AdminPage({
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-slate-500">
                     {relative(e.expiresAt, now)}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-slate-500 tabular-nums">
+                    {(() => {
+                      const c = counts.get(e.key);
+                      if (!c) return "—";
+                      return (
+                        <>
+                          {c.requests.toLocaleString()}
+                          <span className="block text-xs text-slate-400">
+                            {c.hits} hits · last {relative(c.lastAt, now)}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <form action={deleteEntry.bind(null, e.key)}>
