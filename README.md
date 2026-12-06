@@ -1,45 +1,48 @@
 # Kalai
 
-**Kalai** is a dynamic thumbnail generation service that creates beautiful, branded social media preview images for FAIR Data Innovations Hub projects and beyond. Built with [Next.js](https://nextjs.org/) and [Vercel's OG Image Generation](https://vercel.com/docs/concepts/functions/edge-functions/og-image-generation), it provides a simple API to generate consistent, professional-looking thumbnails for any content.
+**Kalai** is a dynamic thumbnail generation service that creates branded social media preview (Open Graph) images for FAIR Data Innovations Hub projects and beyond. It is built with [Next.js](https://nextjs.org/) and [`@vercel/og`](https://vercel.com/docs/functions/og-image-generation), and gives you a single API endpoint that returns a consistent, professional-looking 1200×630 thumbnail for any page.
 
 ## Why Kalai Exists
 
 Kalai was created to solve the problem of inconsistent social media previews across FAIR Data Innovations Hub projects. Instead of manually creating thumbnails for each piece of content, Kalai provides:
 
-- All thumbnails follow the same design system
-- Generate thumbnails on-demand with custom titles and descriptions
-- Built-in support for various FAIR Data Innovations Hub projects
-- Simple API endpoint that can be used anywhere
+- One design system for every thumbnail
+- On-demand thumbnails with custom titles and descriptions
+- Built-in branding for FAIR Data Innovations Hub projects
+- A simple API endpoint that can be used anywhere
+- Automatic text fitting, so long titles (such as poster titles) still fit
+- Optional caching of rendered images on Bunny Storage and CDN
 
 ## Quick Start
 
 ### Prerequisites
 
-- Node.js 22.18.0+ (managed via Volta)
-- pnpm package manager
+- Node.js 24 and pnpm 12 (both pinned in [`mise.toml`](mise.toml); run `mise install` if you use [mise](https://mise.jdx.dev/))
 
 ### Installation
 
 1. Clone the repository:
 
-```bash
-  git clone https://github.com/fairdataihub/kalai.git
-  cd kalai
-```
+   ```bash
+   git clone https://github.com/fairdataihub/kalai.git
+   cd kalai
+   ```
 
 2. Install dependencies:
 
-```bash
-pnpm install
-```
+   ```bash
+   pnpm install
+   ```
 
 3. Start the development server:
 
-```bash
-pnpm dev
-```
+   ```bash
+   pnpm dev
+   ```
 
 4. Open [http://localhost:3000](http://localhost:3000) to see the thumbnail generator interface.
+
+No environment variables are needed for local development. Without them, images are rendered on every request and the cache, metrics and admin page are off.
 
 ## How to Use
 
@@ -52,32 +55,34 @@ Visit the application and fill out the form with:
 - **Application**: Choose from predefined projects or enter a custom name
 - **Organization**: Select the organization branding
 
-This will return a thumbnail image that you can donwload or copy the URL to use in your own project.
+Submit the form to render a preview, along with how long it took and whether it came from the cache. You can download the image or copy its URL to use in your own project. The form also has title and description presets of different lengths for testing how the text fits.
 
 ### API Usage
 
 Generate thumbnails programmatically using the API endpoint:
 
-```CURL
+```http
 GET /api/generate?title=Your%20Title&description=Your%20Description&app=your-app&org=your-org
 ```
 
 **Parameters:**
 
-- `title` (required): The main title text
-- `description` (optional): Supporting description text
-- `app` (required): Application identifier (see supported apps below)
-- `org` (optional): Organization identifier (defaults to "fairdataihub")
+- `title` (required): The main title text. Cut at 160 characters.
+- `description` (optional): Supporting description text. Cut at 320 characters.
+- `app` (required): Application identifier (see supported apps below). Any other value is shown as-is on the hub's artwork.
+- `org` (optional): Organization identifier (defaults to `fairdataihub`)
+
+Font sizes for the title and description shrink together to fit the text column, so you do not need to shorten text yourself.
 
 **Example:**
 
-```html
+```text
 https://kalai.fairdataihub.org/api/generate?title=FAIR%20Data%20Innovations%20Hub&description=Making%20FAIR%20data%20practices%20more%20accessible&app=fairdataihub&org=fairdataihub
 ```
 
-### Supported Applications
+When caching is on, a request for an image that was already rendered returns a `302` redirect to the cached copy on the CDN. Clients that follow redirects (browsers and social media crawlers do) see no difference.
 
-The service currently supports these applications with custom branding:
+### Supported Applications
 
 - **fairdataihub**: [FAIR Data Innovations Hub](https://fairdataihub.org/)
 - **soda-for-sparc**: [SODA for SPARC](https://docs.sodaforsparc.io/)
@@ -88,146 +93,160 @@ The service currently supports these applications with custom branding:
 - **fairhub**: [Fairhub](https://fairhub.io/)
 - **fairhub-docs**: [Fairhub Documentation](https://docs.fairhub.io/)
 - **eyeact**: [Eye ACT](https://eyeact.org/)
+- **envision-portal**: Envision Portal
 - **codefair**: [codefair](https://codefair.org/)
+- **dmp-chef**: DMP Chef
+- **posters-science**: Posters.science
 - **custom**: Any custom application name
+
+### Supported Organizations
+
+- **fairdataihub**: FAIR Data Innovations Hub
+- **ai-readi**: AI-READI
+- **eyeact**: Eye ACT
+- **fair-biors**: FAIR Biomedical Research Software
+- **fairdataihub-cdl**: FAIR Data Innovations Hub & California Digital Library
+
+## Caching, Metrics and Admin
+
+In production, Kalai can cache every rendered image so each unique set of parameters is rendered only once. This needs a [Bunny](https://bunny.net/) storage zone with a pull zone in front of it, and a Bunny Database (libSQL).
+
+How it works:
+
+- Each request is hashed (title, description, app, org and the deployed commit) into a cache key.
+- On a miss, the image is rendered, uploaded to Bunny Storage under `og/`, and recorded in the `og_images` table with a 30-day expiry.
+- On a hit, the API redirects to the CDN copy.
+- Every deploy changes the commit in the key, so layout changes are never hidden behind stale images.
+- Requests to `localhost` are never cached or tracked.
+
+Each cached request is also logged in the `og_events` table (hit, miss or error, plus timings and size). The tables are created automatically on first use.
+
+### Environment Variables
+
+Add these to `.env` locally, or to your hosting provider's settings:
+
+| Variable                           | Purpose                                                         |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `BUNNY_DATABASE_URL`               | libSQL URL of the Bunny Database                                |
+| `BUNNY_DATABASE_FULL_ACCESS_TOKEN` | Access token for the database                                   |
+| `BUNNY_STORAGE_ENDPOINT`           | Storage zone URL, such as `https://storage.bunnycdn.com/<zone>` |
+| `BUNNY_STORAGE_KEY`                | Storage zone password (API key)                                 |
+| `BUNNY_CDN_URL`                    | Pull zone URL that serves the storage zone                      |
+| `ADMIN_PASSWORD`                   | Turns on the admin page (optional)                              |
+
+The cache is used only when `NODE_ENV` is `production` and all five Bunny variables are set.
+
+### Admin Page
+
+Set `ADMIN_PASSWORD` and visit `/admin` to:
+
+- See request counts, hit rate, render times and errors for the last 24 hours, 7 days and 30 days, and the most requested apps
+- Browse every cached image with its parameters, request count, expiry and the commit it was rendered with
+- Delete single images, every image rendered by an older commit, or the whole cache
+
+### Cleaning Up Storage
+
+```bash
+pnpm purge-orphans
+```
+
+This deletes files under `og/` that have no database row or whose row has expired, removes the expired rows, and prunes metric events older than 90 days. It reads the Bunny variables from `.env`. Options:
+
+- `--grace-minutes=<n>`: skip files changed in the last `n` minutes (default 10), since uploads happen just before their row is written
+- `--metrics-days=<n>`: how many days of metrics to keep (default 90)
 
 ## Reusing This Project
 
 ### For Your Own Organization
 
 1. **Fork the Repository**: Start by forking this repository to your own GitHub account.
-
-2. **Update Branding**: Replace the background images in the `public/` directory with your own branded backgrounds. We use [bgJar](https://bgjar.com/) to create our own. There are a near limitless number of backgrounds permutations to choose from.
-
-3. **Customize Applications**: Modify the application options in `pages/index.tsx` (lines 121-143) to match your projects.
-
-4. **Update Organizations**: Edit the organization configurations in `pages/api/generate.tsx` (lines 97-142).
-
+2. **Update Branding**: Replace the background images in the `public/` directory with your own. We use [bgJar](https://bgjar.com/) to create ours.
+3. **Customize Applications**: Edit the `APPS` list in [`pages/index.tsx`](pages/index.tsx) and the `APPS` map in [`app/api/generate/route.tsx`](app/api/generate/route.tsx).
+4. **Update Organizations**: Edit the `ORGS` list in [`pages/index.tsx`](pages/index.tsx) and the `ORGS` map in [`app/api/generate/route.tsx`](app/api/generate/route.tsx).
 5. **Deploy**: Deploy to Vercel or your preferred platform.
 
 ## Customization Guide
 
-### Quick Changes
+### 1. Add New Applications
 
-Here are the key files and sections to modify for common customizations:
+- In [`app/api/generate/route.tsx`](app/api/generate/route.tsx), add an entry to `APPS` with a `label` (shown in the footer; leave empty to hide it), a `background` file from `public/`, and an `accent` color.
+- In [`pages/index.tsx`](pages/index.tsx), add the same key to the `APPS` list so it shows up in the form.
 
-#### 1. Add New Applications
+### 2. Add New Organizations
 
-**File:** [`pages/index.tsx`](pages/index.tsx)  
-**Lines:** 139-162  
-Add new `<option>` elements to the select dropdown.
+- In [`app/api/generate/route.tsx`](app/api/generate/route.tsx), add an entry to `ORGS` with the `name`, whether to show the GitHub and Twitter icons, and the `social` handle.
+- In [`pages/index.tsx`](pages/index.tsx), add it to the `ORGS` list.
 
-**File:** [`pages/api/generate.tsx`](pages/api/generate.tsx)  
-**Lines:** 35-95  
-Add new cases to the switch statement with your app's details.
+### 3. Change Background Images
 
-#### 2. Add New Organizations
+Replace or add SVG files in [`public/`](public/). File names must end in `Background.svg` to be bundled with the API route (see `outputFileTracingIncludes` in [`next.config.js`](next.config.js)).
 
-**File:** [`pages/api/generate.tsx`](pages/api/generate.tsx)  
-**Lines:** 97-142  
-Add new cases to the organization switch statement.
+### 4. Modify the Thumbnail Layout
 
-#### 3. Change Background Images
+The layout is the JSX in `renderImage` in [`app/api/generate/route.tsx`](app/api/generate/route.tsx). Image dimensions and fonts are set in the `ImageResponse` options at the end of that function.
 
-**Directory:** [`public/`](public/)  
-Replace the SVG background files with your own branded images:
+### 5. Adjust Text Fitting
 
-- `fairdataihubBackground.svg`
-- `sodaBackground.svg`
-- `fairshareBackground.svg`
-- etc.
+[`lib/textLayout.ts`](lib/textLayout.ts) picks the title and description font sizes and line counts. It holds the character limits (`TITLE_MAX`, `DESCRIPTION_MAX`), the column size, and the font size ranges. If you change fonts, update the average character widths there too.
 
-#### 4. Modify Thumbnail Layout
+### 6. Custom Fonts
 
-**File:** [`pages/api/generate.tsx`](pages/api/generate.tsx)  
-**Lines:** 144-325  
-The main thumbnail layout is defined in the JSX. Key sections:
+Add `.woff` or `.otf` files to [`assets/`](assets/), load them in `renderImage`, and register them in the `fonts` option of `ImageResponse`. The current design uses Fraunces for headings and Plus Jakarta Sans for body text.
 
-- **Title styling** (lines 184-194)
-- **Description styling** (lines 196-206)
-- **App text styling** (lines 222-230)
-- **Organization styling** (lines 311-321)
+### 7. Web Interface Styling
 
-#### 5. Update Colors and Typography
-
-**File:** [`styles/globals.css`](styles/globals.css)  
-**Lines:** 1-108  
-Modify the CSS for custom styling, animations, and fonts.
-
-**File:** [`tailwind.config.js`](tailwind.config.js)  
-**Lines:** 11-19  
-Update the Tailwind configuration for custom design tokens.
-
-#### 6. Change Default Values
-
-**File:** [`pages/index.tsx`](pages/index.tsx)  
-**Lines:** 7-13, 111, 171  
-Update the default URL, application, and organization values.
-
-### Advanced Customizations
-
-#### Custom Fonts
-
-1. Add font files to the `assets/` directory
-2. Update the font loading in [`pages/api/generate.tsx`](pages/api/generate.tsx) (lines 9-19)
-3. Modify the font configuration in the ImageResponse (lines 329-348)
-
-#### Custom Dimensions
-
-**File:** [`pages/api/generate.tsx`](pages/api/generate.tsx)  
-**Lines:** 326-328  
-Change the thumbnail dimensions (currently 1200x630 for optimal social media display).
-
-#### Custom Styling
-
-**File:** [`pages/api/generate.tsx`](pages/api/generate.tsx)  
-**Lines:** 147-156  
-Modify the main container styling for different layouts.
+The form is styled with Tailwind CSS. See [`styles/globals.css`](styles/globals.css) and [`tailwind.config.js`](tailwind.config.js).
 
 ## Deployment
 
 ### Vercel (Recommended)
 
 1. Connect your GitHub repository to Vercel
-2. Deploy automatically on push to `main` branch
-3. Update the domain references in the code if using a custom domain
+2. Deploy automatically on push to `main`
+3. Add the environment variables above if you want caching and the admin page
+4. Update the domain references in the code if using a custom domain
+
+The commit SHA used in cache keys comes from `VERCEL_GIT_COMMIT_SHA` on Vercel, or from `git rev-parse HEAD` elsewhere.
 
 ### Other Platforms
 
-The application can be deployed to any platform that supports Next.js:
-
-- Netlify
-- Railway
-- DigitalOcean App Platform
-- AWS Amplify
-
-We prefer using a serverless platform like Vercel or Netlify for this project. Both of these providers should cache the generated thumbnails for better performance. If you are not using a serverless platform, you will might need to manually cache the generated thumbnails or use a CDN to cache the images.
+The application can be deployed to any platform that supports Next.js, such as Netlify, Railway, DigitalOcean App Platform or AWS Amplify. Without the Bunny cache, the API sends a 30-day `Cache-Control` header, so put a CDN in front of it to avoid re-rendering images.
 
 ## Development
 
 ### Available Scripts
 
 ```bash
-pnpm dev          # Start development server
-pnpm build        # Build for production
-pnpm start        # Start production server
-pnpm lint         # Run ESLint
+pnpm dev            # Start development server
+pnpm build          # Build for production
+pnpm start          # Start production server
+pnpm lint           # Run oxlint
+pnpm purge-orphans  # Clean up expired and orphaned cached images
 ```
 
 ### Project Structure
 
 ```bash
 kalai/
-├── assets/              # Font files (Inter family)
+├── app/
+│   ├── admin/                # Cache admin page and its server actions
+│   └── api/generate/route.tsx # Thumbnail generation endpoint
+├── assets/                   # Font files
+├── lib/
+│   ├── adminAuth.ts          # Admin password and session cookie
+│   ├── ogAdmin.ts            # Listing and deleting cached images
+│   ├── ogCache.ts            # Bunny Storage and database cache
+│   ├── ogMetrics.ts          # Request metrics
+│   └── textLayout.ts         # Title and description fitting
 ├── pages/
-│   ├── api/
-│   │   └── generate.tsx # Main API endpoint for thumbnail generation
-│   ├── _app.tsx         # Next.js app configuration
-│   └── index.tsx        # Main UI interface
-├── public/              # Static assets and background images
+│   ├── _app.tsx
+│   └── index.tsx             # Thumbnail generator form
+├── public/                   # Background images
+├── scripts/
+│   └── purge-orphans.ts      # Storage cleanup script
 ├── styles/
-│   └── globals.css      # Global styles and animations
-└── tailwind.config.js   # Tailwind CSS configuration
+│   └── globals.css
+└── mise.toml                 # Node and pnpm versions
 ```
 
 ## Contributing
