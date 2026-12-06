@@ -177,10 +177,10 @@ const ORGS: Record<
   },
 };
 
-// Roughly what fits in three lines each; lineClamp is the backstop, but it
+// Roughly what fits in the lines allowed; lineClamp is the backstop, but it
 // cuts mid-word, so shorten at a word boundary first.
 const TITLE_MAX = 70;
-const DESCRIPTION_MAX = 130;
+const DESCRIPTION_MAX = 280;
 
 /** Shortens text to at most max characters, at a word boundary. */
 function truncate(text: string, max: number) {
@@ -193,6 +193,15 @@ function truncate(text: string, max: number) {
 
 const titleSize = (title: string) =>
   title.length <= 28 ? 68 : title.length <= 56 ? 56 : 48;
+
+// Longer descriptions get a smaller font and more lines, so more fits before
+// it has to be cut.
+const descriptionStyle = (description: string) =>
+  description.length <= 120
+    ? { fontSize: 28, lineClamp: 3 }
+    : description.length <= 190
+      ? { fontSize: 24, lineClamp: 4 }
+      : { fontSize: 22, lineClamp: 5 };
 
 const readAsset = (...parts: string[]) =>
   readFile(join(process.cwd(), ...parts));
@@ -299,12 +308,11 @@ async function renderImage(req: NextRequest) {
             <div
               style={{
                 marginTop: 22,
-                fontSize: 28,
+                ...descriptionStyle(description),
                 fontWeight: 500,
                 lineHeight: 1.4,
                 color: muted,
                 display: "block",
-                lineClamp: 3,
               }}
             >
               {description}
