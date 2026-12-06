@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "oxlint",
     "purge-orphans": "tsx --env-file=.env scripts/purge-orphans.ts",
-    "generate-backgrounds": "node scripts/generate-backgrounds.mjs public"
+    "generate-backgrounds": "tsx .dev.local/generate-backgrounds.mjs public"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
