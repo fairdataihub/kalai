@@ -1,6 +1,6 @@
 import { createClient, type Client } from "@libsql/client/web";
 
-export const CACHE_TTL_SECONDS = 60 * 60 * 24; // 1 day
+export const CACHE_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 // Set to the git commit at build time (next.config.js), so every deploy
 // invalidates the cache.
