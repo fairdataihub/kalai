@@ -57,8 +57,8 @@ const NO_BREAK_PATTERN = new RegExp(
  * Glues each no-break term together: non-breaking hyphens (U+2011) for its
  * hyphens, since Satori otherwise breaks after a hyphen, and no-break spaces
  * for its spaces. The fonts in assets/ were patched to map U+2011 to their
- * hyphen glyph; a font without it would make @vercel/og fetch a fallback
- * font, which draws in the wrong face.
+ * hyphen glyph (scripts/add-nonbreaking-hyphen.py); a font without it would
+ * make @vercel/og fetch a fallback font, which draws in the wrong face.
  */
 export function keepTermsTogether(text: string) {
   return text.replace(NO_BREAK_PATTERN, (term) =>
