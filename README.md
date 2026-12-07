@@ -120,10 +120,10 @@ In production, Kalai can cache every rendered image so each unique set of parame
 
 How it works:
 
-- Each request is hashed (title, description, app, org and the deployed commit) into a cache key.
+- Each request is hashed (title, description, app and org) into a cache key.
 - On a miss, the image is rendered, uploaded to Bunny Storage under `og/`, and recorded in the `og_images` table with a 30-day expiry.
 - On a hit, the API redirects to the CDN copy.
-- Every deploy changes the commit in the key, so layout changes are never hidden behind stale images.
+- Deploys keep the cache. After a visual change that should replace existing images, bump `CACHE_KEY_VERSION` in `lib/ogCache.ts` or purge the cache from the admin page.
 - Requests to `localhost` are never cached or tracked.
 
 Each cached request is also logged in the `og_events` table (hit, miss or error, plus timings and size). The tables are created automatically on first use.
@@ -148,8 +148,8 @@ The cache is used only when `NODE_ENV` is `production` and all five Bunny variab
 Set `ADMIN_PASSWORD` and visit `/admin` to:
 
 - See request counts, hit rate, render times and errors for the last 24 hours, 7 days and 30 days, and the most requested apps
-- Browse every cached image with its parameters, request count, expiry and the commit it was rendered with
-- Delete single images, every image rendered by an older commit, or the whole cache
+- Browse every cached image, sorted by request count or date, with its parameters, request count, expiry and the commit it was rendered with
+- Delete single images or the whole cache
 
 ### Cleaning Up Storage
 
@@ -213,7 +213,7 @@ The form is styled with Tailwind CSS. See [`styles/globals.css`](styles/globals.
 3. Add the environment variables above if you want caching and the admin page
 4. Update the domain references in the code if using a custom domain
 
-The commit SHA used in cache keys comes from `VERCEL_GIT_COMMIT_SHA` on Vercel, or from `git rev-parse HEAD` elsewhere.
+The commit SHA recorded with each cached image comes from `VERCEL_GIT_COMMIT_SHA` on Vercel, or from `git rev-parse HEAD` elsewhere.
 
 ### Other Platforms
 

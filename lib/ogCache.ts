@@ -2,9 +2,14 @@ import { createClient, type Client } from "@libsql/client/web";
 
 export const CACHE_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-// Set to the git commit at build time (next.config.js), so every deploy
-// invalidates the cache.
+// The git commit at build time (next.config.js). Recorded with each image for
+// reference only: deploys do not invalidate the cache.
 export const RENDER_VERSION = process.env.RENDER_VERSION || "dev";
+
+// Part of every cache key. Bump it only when a change to the rendering should
+// replace every cached image; the old ones are then never served again and
+// expire on their own.
+export const CACHE_KEY_VERSION = "1";
 
 export const STORAGE_FOLDER = "og";
 
@@ -101,7 +106,7 @@ async function migrate(client: Client) {
 
 export async function cacheKey(params: Record<string, string>) {
   const canonical = JSON.stringify(
-    [RENDER_VERSION, ...Object.keys(params).sort().map((k) => [k, params[k]])]
+    [CACHE_KEY_VERSION, ...Object.keys(params).sort().map((k) => [k, params[k]])]
   );
   const digest = await crypto.subtle.digest(
     "SHA-256",

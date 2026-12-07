@@ -9,7 +9,7 @@ import {
   requireAdmin,
   sessionToken,
 } from "../../lib/adminAuth";
-import { deleteEntries, deleteOldVersions } from "../../lib/ogAdmin";
+import { deleteEntries } from "../../lib/ogAdmin";
 
 export async function login(formData: FormData) {
   if (!passwordMatches(String(formData.get("password") ?? ""))) {
@@ -40,11 +40,5 @@ export async function deleteEntry(key: string) {
 export async function purgeAll() {
   await requireAdmin();
   await deleteEntries();
-  revalidatePath("/admin");
-}
-
-export async function purgeOldVersions() {
-  await requireAdmin();
-  await deleteOldVersions();
   revalidatePath("/admin");
 }

@@ -1,5 +1,4 @@
 import {
-  RENDER_VERSION,
   cdnUrl,
   db,
   nowSeconds,
@@ -41,14 +40,8 @@ export async function listEntries({
 }: { sort?: Sort; page?: number; pageSize?: number } = {}) {
   const client = await db();
 
-  const totals = await client.execute({
-    sql: `SELECT COUNT(*) AS total,
-                 COALESCE(SUM(version IS NULL OR version != ?), 0) AS old
-          FROM og_images`,
-    args: [RENDER_VERSION],
-  });
+  const totals = await client.execute("SELECT COUNT(*) AS total FROM og_images");
   const total = Number(totals.rows[0].total);
-  const oldCount = Number(totals.rows[0].old);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(Math.max(1, Math.floor(page)), pageCount);
 
@@ -92,7 +85,6 @@ export async function listEntries({
   return {
     entries,
     total,
-    oldCount,
     page: current,
     pageCount,
     pageSize,
@@ -105,14 +97,6 @@ export async function deleteEntries(keys?: string[]) {
   if (keys && !keys.length) return 0;
   const where = keys ? `WHERE key IN (${keys.map(() => "?").join(", ")})` : "";
   return deleteWhere(where, keys ?? []);
-}
-
-/**
- * Deletes images rendered by any commit other than the deployed one. Their
- * cache keys include the old version, so they can never be served again.
- */
-export async function deleteOldVersions() {
-  return deleteWhere("WHERE version IS NULL OR version != ?", [RENDER_VERSION]);
 }
 
 async function deleteWhere(where: string, args: string[]) {
