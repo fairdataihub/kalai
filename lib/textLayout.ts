@@ -54,14 +54,15 @@ const NO_BREAK_PATTERN = new RegExp(
 );
 
 /**
- * Glues each no-break term together: word joiners (U+2060) around its
+ * Glues each no-break term together: non-breaking hyphens (U+2011) for its
  * hyphens, since Satori otherwise breaks after a hyphen, and no-break spaces
- * in place of its spaces. The word joiner is invisible; our fonts lack it, so
- * @vercel/og fetches a fallback for it once per instance.
+ * for its spaces. The fonts in assets/ were patched to map U+2011 to their
+ * hyphen glyph; a font without it would make @vercel/og fetch a fallback
+ * font, which draws in the wrong face.
  */
 export function keepTermsTogether(text: string) {
   return text.replace(NO_BREAK_PATTERN, (term) =>
-    term.replace(/-/g, "⁠-⁠").replace(/ /g, " ")
+    term.replace(/-/g, "‑").replace(/ /g, " ")
   );
 }
 
