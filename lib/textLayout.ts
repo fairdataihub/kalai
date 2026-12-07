@@ -41,6 +41,30 @@ const DESCRIPTION_LINES_MIN = 2;
 /** Keep the title clearly the bigger of the two. */
 const MIN_RATIO = 1.5;
 
+/**
+ * Terms that must never be split across lines. Matched case-insensitively,
+ * as whole words; the text keeps its own casing.
+ */
+const NO_BREAK_TERMS = ["AI-READI"];
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const NO_BREAK_PATTERN = new RegExp(
+  `(?<![\\w-])(?:${NO_BREAK_TERMS.map(escapeRegExp).join("|")})(?![\\w-])`,
+  "gi"
+);
+
+/**
+ * Glues each no-break term together: word joiners (U+2060) around its
+ * hyphens, since Satori otherwise breaks after a hyphen, and no-break spaces
+ * in place of its spaces. The word joiner is invisible; our fonts lack it, so
+ * @vercel/og fetches a fallback for it once per instance.
+ */
+export function keepTermsTogether(text: string) {
+  return text.replace(NO_BREAK_PATTERN, (term) =>
+    term.replace(/-/g, "⁠-⁠").replace(/ /g, " ")
+  );
+}
+
 /** Shortens text to at most max characters, at a word boundary. */
 export function truncate(text: string, max: number) {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -144,11 +168,12 @@ export function layoutText(rawTitle: string, rawDescription: string) {
       SANS_CHAR
   );
 
+  // Applied last so the invisible joiners do not skew the length estimates.
   return {
-    title,
+    title: keepTermsTogether(title),
     titleSize,
     titleLines,
-    description,
+    description: keepTermsTogether(description),
     descriptionSize,
     descriptionLines: Math.max(1, descriptionLines),
     blurBehindText: widestLine > 560,
