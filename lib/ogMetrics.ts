@@ -130,31 +130,6 @@ export async function summarize(
   };
 }
 
-/** Request and hit counts for every key that is still cached. */
-export async function countsByKey() {
-  const counts = new Map<
-    string,
-    { requests: number; hits: number; lastAt: number }
-  >();
-  const { rows } = await (
-    await db()
-  ).execute(
-    `SELECT key, COUNT(*) AS requests,
-            COALESCE(SUM(outcome = 'hit'), 0) AS hits,
-            MAX(ts) AS last_at
-     FROM og_events WHERE key IN (SELECT key FROM og_images)
-     GROUP BY key`
-  );
-  for (const r of rows) {
-    counts.set(String(r.key), {
-      requests: Number(r.requests),
-      hits: Number(r.hits),
-      lastAt: Number(r.last_at),
-    });
-  }
-  return counts;
-}
-
 /** Deletes events older than the given number of days. Returns rows removed. */
 export async function pruneEvents(days: number) {
   const result = await (
