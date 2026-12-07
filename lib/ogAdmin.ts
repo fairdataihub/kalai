@@ -63,6 +63,10 @@ export async function listEntries({
     args: [pageSize, (current - 1) * pageSize],
   });
 
+  // The admin page should always show what is in storage, so every visit
+  // asks the CDN for a fresh copy instead of one it cached earlier.
+  const bust = Date.now().toString(36);
+
   const entries: Entry[] = result.rows.map((row) => {
     let params: Record<string, string> = {};
     try {
@@ -75,7 +79,7 @@ export async function listEntries({
       createdAt: Number(row.created_at),
       expiresAt: Number(row.expires_at),
       version: row.version === null ? null : String(row.version),
-      url: `${cdnUrl(String(row.path))}?v=${row.created_at}`,
+      url: `${cdnUrl(String(row.path))}?v=${row.created_at}&t=${bust}`,
       requests: Number(row.requests),
       hits: Number(row.hits),
       lastAt: row.last_at === null ? null : Number(row.last_at),
