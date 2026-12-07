@@ -82,6 +82,10 @@ https://kalai.fairdataihub.org/api/generate?title=FAIR%20Data%20Innovations%20Hu
 
 When caching is on, a request for an image that was already rendered returns a `302` redirect to the cached copy on the CDN. Clients that follow redirects (browsers and social media crawlers do) see no difference.
 
+### For AI Agents
+
+[`/llms.txt`](https://kalai.fairdataihub.org/llms.txt) describes the API in plain text for AI coding agents: the parameters, every supported app and organization, and example meta tags. It is built from the same app and organization lists as the image route, so it stays current.
+
 ### Supported Applications
 
 - **fairdataihub**: [FAIR Data Innovations Hub](https://fairdataihub.org/)
@@ -164,20 +168,20 @@ This deletes files under `og/` that have no database row or whose row has expire
 
 1. **Fork the Repository**: Start by forking this repository to your own GitHub account.
 2. **Update Branding**: Replace the background images in the `public/` directory with your own. We use [bgJar](https://bgjar.com/) to create ours.
-3. **Customize Applications**: Edit the `APPS` list in [`pages/index.tsx`](pages/index.tsx) and the `APPS` map in [`app/api/generate/route.tsx`](app/api/generate/route.tsx).
-4. **Update Organizations**: Edit the `ORGS` list in [`pages/index.tsx`](pages/index.tsx) and the `ORGS` map in [`app/api/generate/route.tsx`](app/api/generate/route.tsx).
+3. **Customize Applications**: Edit the `APPS` list in [`pages/index.tsx`](pages/index.tsx) and the `APPS` map in [`lib/brands.ts`](lib/brands.ts).
+4. **Update Organizations**: Edit the `ORGS` list in [`pages/index.tsx`](pages/index.tsx) and the `ORGS` map in [`lib/brands.ts`](lib/brands.ts).
 5. **Deploy**: Deploy to Vercel or your preferred platform.
 
 ## Customization Guide
 
 ### 1. Add New Applications
 
-- In [`app/api/generate/route.tsx`](app/api/generate/route.tsx), add an entry to `APPS` with a `label` (shown in the footer; leave empty to hide it), a `background` file from `public/`, and an `accent` color.
-- In [`pages/index.tsx`](pages/index.tsx), add the same key to the `APPS` list so it shows up in the form.
+- In [`lib/brands.ts`](lib/brands.ts), add an entry to `APPS` with a `label` (shown in the footer; leave empty to hide it), a `background` file from `public/`, and an `accent` color.
+- In [`pages/index.tsx`](pages/index.tsx), add the same key to the `APPS` list so it shows up in the form. [`/llms.txt`](app/llms.txt/route.ts) picks up the new app on its own.
 
 ### 2. Add New Organizations
 
-- In [`app/api/generate/route.tsx`](app/api/generate/route.tsx), add an entry to `ORGS` with the `name`, whether to show the GitHub and Twitter icons, and the `social` handle.
+- In [`lib/brands.ts`](lib/brands.ts), add an entry to `ORGS` with the `name`, whether to show the GitHub and Twitter icons, and the `social` handle.
 - In [`pages/index.tsx`](pages/index.tsx), add it to the `ORGS` list.
 
 ### 3. Change Background Images
@@ -233,10 +237,12 @@ pnpm purge-orphans  # Clean up expired and orphaned cached images
 kalai/
 ├── app/
 │   ├── admin/                # Cache admin page and its server actions
-│   └── api/generate/route.tsx # Thumbnail generation endpoint
+│   ├── api/generate/route.tsx # Thumbnail generation endpoint
+│   └── llms.txt/route.ts     # API guide for AI coding agents
 ├── assets/                   # Font files
 ├── lib/
 │   ├── adminAuth.ts          # Admin password and session cookie
+│   ├── brands.ts             # Apps and organizations (APPS, ORGS)
 │   ├── ogAdmin.ts            # Listing and deleting cached images
 │   ├── ogCache.ts            # Bunny Storage and database cache
 │   ├── ogMetrics.ts          # Request metrics
